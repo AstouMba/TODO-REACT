@@ -20,13 +20,12 @@ const Tasks = () => {
         getAuthHeaders,
     } = useApp();
 
-    // États de pagination et recherche
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(10);
+    const [itemsPerPage] = useState(4);
     const [totalTasks, setTotalTasks] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
     const [searchTerm, setSearchTerm] = useState("");
-    const [searchQuery, setSearchQuery] = useState(""); // Pour débounce
+    const [searchQuery, setSearchQuery] = useState(""); 
 
     const fetchTasks = async (page = currentPage, search = searchQuery) => {
         try {
@@ -37,7 +36,7 @@ const Tasks = () => {
                 limit: itemsPerPage.toString(),
                 sortBy: 'description',
                 order: 'asc',
-                ...(search && { search: search.trim() }) // Paramètre de recherche
+                ...(search && { search: search.trim() }) 
             });
 
             const res = await fetch(`${API_BASE_URL}/tasks?${params}`, {
@@ -61,7 +60,6 @@ const Tasks = () => {
 
             setTasks(mappedTasks);
             
-            // Utilisation de votre pagination backend
             setTotalTasks(paginationInfo.OMtotal || paginationInfo.total || tasksArray.length);
             setTotalPages(paginationInfo.OMtotalPage || paginationInfo.totalPages || Math.ceil((paginationInfo.OMtotal || tasksArray.length) / itemsPerPage));
             setError("");
@@ -76,7 +74,6 @@ const Tasks = () => {
         }
     };
 
-    // Debounce pour la recherche
     useEffect(() => {
         const timeoutId = setTimeout(() => {
             if (searchTerm !== searchQuery) {

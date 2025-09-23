@@ -12,8 +12,8 @@ const Header = () => {
 
   const tabs = [
     { id: "tasks", label: "Tâches", icon: Check },
-    { id: "history", label: "Historique", icon: History },
-    { id: "permissions", label: "Permissions", icon: Shield },
+    // { id: "history", label: "Historique", icon: History },
+    // { id: "permissions", label: "Permissions", icon: Shield },
   ];
 
   return (
