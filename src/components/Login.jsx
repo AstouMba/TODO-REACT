@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
-import { Check } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import React, { useState } from "react";
+import { Check } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useApp } from "../context/AppContext";
+import InputField from "./ InputField";
 
 const Login = () => {
-  const [credentials, setCredentials] = useState({ login: '', password: '' });
+  const [credentials, setCredentials] = useState({ login: "", password: "" });
   const [validationErrors, setValidationErrors] = useState({});
-  const { setUser, setError, setIsLoading, isLoading, error, API_BASE_URL, setActivePage } = useApp();
+  const {
+    setUser,
+    setError,
+    setIsLoading,
+    isLoading,
+    error,
+    API_BASE_URL,
+  } = useApp();
 
-  // Validation simple
   const validate = () => {
     const errs = {};
     if (!credentials.login.trim()) {
@@ -25,32 +33,30 @@ const Login = () => {
     const errs = validate();
     setValidationErrors(errs);
 
-    if (Object.keys(errs).length > 0) {
-      return; // stop si erreurs
-    }
+    if (Object.keys(errs).length > 0) return;
 
     try {
       setIsLoading(true);
-      setError('');
-      
+      setError("");
+
       const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(credentials),
       });
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || 'Identifiants incorrects');
+        throw new Error(data.message || "Identifiants incorrects");
       }
 
       const data = await response.json();
-      localStorage.setItem('token', data.token);
+      localStorage.setItem("token", data.token);
       setUser(data.user);
-      setError('');
+      setError("");
     } catch (err) {
       console.error(err);
-      setError(err.message || 'Erreur de connexion');
+      setError(err.message || "Erreur de connexion");
     } finally {
       setIsLoading(false);
     }
@@ -75,57 +81,45 @@ const Login = () => {
         )}
 
         <div className="space-y-4">
-          <div>
-            <input
-              type="text"
-              placeholder="Login"
-              value={credentials.login}
-              onChange={(e) => setCredentials({ ...credentials, login: e.target.value })}
-              className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 ${
-                validationErrors.login ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-pink-500'
-              }`}
-              disabled={isLoading}
-            />
-            {validationErrors.login && (
-              <p className="text-red-500 text-sm mt-1">{validationErrors.login}</p>
-            )}
-          </div>
+          <InputField
+            type="text"
+            placeholder="Login"
+            value={credentials.login}
+            onChange={(e) =>
+              setCredentials({ ...credentials, login: e.target.value })
+            }
+            error={validationErrors.login}
+            disabled={isLoading}
+          />
 
-          <div>
-            <input
-              type="password"
-              placeholder="Mot de passe"
-              value={credentials.password}
-              onChange={(e) => setCredentials({ ...credentials, password: e.target.value })}
-              onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-              className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 ${
-                validationErrors.password ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-pink-500'
-              }`}
-              disabled={isLoading}
-            />
-            {validationErrors.password && (
-              <p className="text-red-500 text-sm mt-1">{validationErrors.password}</p>
-            )}
-          </div>
+          <InputField
+            type="password"
+            placeholder="Mot de passe"
+            value={credentials.password}
+            onChange={(e) =>
+              setCredentials({ ...credentials, password: e.target.value })
+            }
+            onKeyPress={(e) => e.key === "Enter" && handleLogin()}
+            error={validationErrors.password}
+            disabled={isLoading}
+          />
 
           <button
             onClick={handleLogin}
             className="w-full bg-pink-600 hover:bg-pink-700 text-white py-3 rounded-lg transition-colors font-medium"
           >
-            {isLoading ? 'Connexion...' : 'Se connecter'}
+            {isLoading ? "Connexion..." : "Se connecter"}
           </button>
         </div>
 
-        {/* Lien vers l'inscription */}
         <div className="mt-4 text-center text-sm text-gray-600">
-          Pas encore de compte ?{' '}
-          <button
-            onClick={() => setActivePage('register')}
+          Pas encore de compte ?{" "}
+          <Link
+            to="/register"
             className="text-pink-600 hover:underline font-medium"
-            disabled={isLoading}
           >
             Inscrivez-vous
-          </button>
+          </Link>
         </div>
       </div>
     </div>

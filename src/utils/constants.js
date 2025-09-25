@@ -1,6 +1,6 @@
 
 export const PERMISSION_TYPES = {
-  GET: 'Lecture',
+  // GET: 'Lecture',
   PATCH: 'Modification', 
   DELETE: 'Suppression',
 };
