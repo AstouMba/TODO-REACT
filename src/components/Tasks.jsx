@@ -1,11 +1,11 @@
+
 import React, { useEffect, useState } from "react";
-import { Plus, Check, Trash2, Filter, Clock, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X } from "lucide-react";
+import { Plus, Check, Trash2, Filter, Clock, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, X, Mic } from "lucide-react";
 import { useApp } from "../hooks/useApp";
+import { usePaginator } from "./usePaginator";
 
 const Tasks = () => {
     const {
-        tasks,
-        setTasks,
         isLoading,
         setIsLoading,
         error,
@@ -20,117 +20,81 @@ const Tasks = () => {
         getAuthHeaders,
     } = useApp();
 
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage] = useState(4);
-    const [totalTasks, setTotalTasks] = useState(0);
-    const [totalPages, setTotalPages] = useState(0);
     const [searchTerm, setSearchTerm] = useState("");
-    const [searchQuery, setSearchQuery] = useState(""); 
+    const [audioDurations, setAudioDurations] = useState({});
 
-    const fetchTasks = async (page = currentPage, search = searchQuery) => {
-        try {
-            setIsLoading(true);
-
-            const params = new URLSearchParams({
-                page: page.toString(),
-                limit: itemsPerPage.toString(),
-                sortBy: 'description',
-                order: 'asc',
-                ...(search && { search: search.trim() }) 
-            });
-
-            const res = await fetch(`${API_BASE_URL}/tasks?${params}`, {
-                headers: getAuthHeaders(),
-            });
-            
-            if (!res.ok) throw new Error("Erreur lors du chargement");
-            const json = await res.json();
-
-            // Adaptation selon votre structure de réponse backend
-            const tasksArray = json?.data?.OMtasks || json?.data || json?.tasks || [];
-            const paginationInfo = json?.data || json;
-
-            const mappedTasks = tasksArray.map((t) => ({
-                id: t.id,
-                title: t.titre,
-                description: t.description,
-                isCompleted: t.etat === "Termine",
-                image: t.image || null,
-            }));
-
-            setTasks(mappedTasks);
-            
-            setTotalTasks(paginationInfo.OMtotal || paginationInfo.total || tasksArray.length);
-            setTotalPages(paginationInfo.OMtotalPage || paginationInfo.totalPages || Math.ceil((paginationInfo.OMtotal || tasksArray.length) / itemsPerPage));
-            setError("");
-        } catch (err) {
-            console.error("Erreur fetch tasks:", err);
-            setTasks([]);
-            setTotalTasks(0);
-            setTotalPages(0);
-            setError("Impossible de charger les tâches");
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    // Utiliser le hook usePaginator
+    const {
+        page: currentPage,
+        setPage: setCurrentPage,
+        limit: itemsPerPage,
+        setLimit: setItemsPerPage,
+        items: paginatedTasks,
+        totalPages,
+        total,
+        refresh,
+        search: paginatorSearch,
+        setSearch: setPaginatorSearch,
+    } = usePaginator(1, 4);
 
     useEffect(() => {
         const timeoutId = setTimeout(() => {
-            if (searchTerm !== searchQuery) {
-                setSearchQuery(searchTerm);
-                setCurrentPage(1); // Reset à la page 1 lors d'une nouvelle recherche
+            if (searchTerm !== paginatorSearch) {
+                setPaginatorSearch(searchTerm);
+                setCurrentPage(1);
             }
-        }, 500); // 500ms de délai
+        }, 500);
 
         return () => clearTimeout(timeoutId);
-    }, [searchTerm, searchQuery]);
-
-    // Fetch quand searchQuery change
-    useEffect(() => {
-        fetchTasks(1, searchQuery);
-    }, [searchQuery]);
+    }, [searchTerm, paginatorSearch, setPaginatorSearch, setCurrentPage]);
 
     const toggleTask = async (id, isCompleted) => {
         try {
             const endpoint = isCompleted ? "markUndone" : "markDone";
-            const res = await fetch(`${API_BASE_URL}/tasks/${id}/${endpoint}`, {
+            const res = await fetch(`${API_BASE_URL}/api/tasks/${id}/${endpoint}`, {
                 method: "PATCH",
                 headers: getAuthHeaders(),
             });
             if (!res.ok) throw new Error();
-            fetchTasks(currentPage, searchQuery);
+            refresh();
         } catch {
             setError("Impossible de mettre à jour");
         }
     };
 
-    const deleteTask = async (id) => {
-        if (!confirm("Supprimer cette tâche ?")) return;
-        try {
-            const res = await fetch(`${API_BASE_URL}/tasks/${id}`, {
-                method: "DELETE",
-                headers: getAuthHeaders(),
-            });
-            if (!res.ok) throw new Error();
-            fetchTasks(currentPage, searchQuery);
-        } catch {
-            setError("Impossible de supprimer");
-        }
-    };
+const deleteTask = async (id) => {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
 
-    const safeTasks = Array.isArray(tasks) ? tasks : [];
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      console.error("Erreur suppression tâche:", errData.message || res.statusText);
+      return; 
+    }
 
-    // Filtrage côté client (en plus du filtrage serveur)
+    refresh();
+
+  } catch (err) {
+    console.error("Erreur lors de la suppression de la tâche:", err);
+  }
+};
+
+    const safeTasks = Array.isArray(paginatedTasks) ? paginatedTasks : [];
+
     const filteredTasks = safeTasks.filter((task) => {
         if (activeFilter === "completed") return task.isCompleted || task.completed;
         if (activeFilter === "pending") return !(task.isCompleted || task.completed);
         return true;
     });
 
+    const displayedTasks = filteredTasks;
+
     const handlePageChange = (page) => {
         if (page >= 1 && page <= totalPages) {
             setCurrentPage(page);
-            fetchTasks(page, searchQuery);
         }
     };
 
@@ -138,7 +102,6 @@ const Tasks = () => {
         if (currentPage > 1) {
             const newPage = currentPage - 1;
             setCurrentPage(newPage);
-            fetchTasks(newPage, searchQuery);
         }
     };
 
@@ -146,38 +109,30 @@ const Tasks = () => {
         if (currentPage < totalPages) {
             const newPage = currentPage + 1;
             setCurrentPage(newPage);
-            fetchTasks(newPage, searchQuery);
         }
     };
 
     const goToFirstPage = () => {
         setCurrentPage(1);
-        fetchTasks(1, searchQuery);
     };
 
     const goToLastPage = () => {
         setCurrentPage(totalPages);
-        fetchTasks(totalPages, searchQuery);
     };
 
     const clearSearch = () => {
         setSearchTerm("");
-        setSearchQuery("");
+        setPaginatorSearch("");
         setCurrentPage(1);
     };
 
-    // Reset page quand le filtre change
     useEffect(() => {
         setCurrentPage(1);
-        fetchTasks(1, searchQuery);
     }, [activeFilter]);
-
-    useEffect(() => {
-        fetchTasks(1, "");
-    }, []);
 
     return (
         <div className="bg-gray-50 min-h-screen">
+            
             <div className="max-w-4xl mx-auto px-6 py-6">
                 {/* Barre de recherche */}
                 <div className="mb-6 bg-white rounded-lg shadow-sm border p-4">
@@ -199,9 +154,9 @@ const Tasks = () => {
                             </button>
                         )}
                     </div>
-                    {searchQuery && (
+                    {paginatorSearch && (
                         <div className="mt-2 text-sm text-gray-600">
-                            Recherche: "{searchQuery}" - {totalTasks} résultat(s)
+                        Recherche: "{paginatorSearch}" - {total} résultat(s)
                         </div>
                     )}
                 </div>
@@ -247,92 +202,147 @@ const Tasks = () => {
                 )}
 
                 {/* Task list */}
-                <div className="space-y-4">
-                    {filteredTasks.map((task) => (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {displayedTasks.map((task) => (
                         <div
                             key={task.id}
-                            className="bg-white rounded-lg shadow-sm border p-4 hover:shadow-md transition-shadow"
+                            className="bg-white rounded-xl shadow-lg border border-gray-100 p-6 hover:shadow-xl hover:scale-[1.02] transition-all duration-300 group"
                         >
-                            <div className="flex justify-between items-start">
-                                <div className="flex items-start gap-4 flex-1">
+                            {/* Header de la carte */}
+                            <div className="flex justify-between items-start mb-4">
+                                <div className="flex items-start gap-3 flex-1">
                                     <button
                                         onClick={() =>
                                             toggleTask(task.id, task.isCompleted || task.completed)
                                         }
-                                        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center mt-1 flex-shrink-0 ${task.isCompleted || task.completed
-                                                ? "bg-pink-500 border-pink-500 text-white"
-                                                : "border-gray-300 hover:border-pink-400"
-                                            }`}
+                                        className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
+                                            task.isCompleted || task.completed
+                                                ? "bg-gradient-to-r from-pink-500 to-rose-500 border-pink-500 text-white shadow-md"
+                                                : "border-gray-300 hover:border-pink-400 hover:shadow-sm"
+                                        }`}
                                     >
-                                        {(task.isCompleted || task.completed) && <Check size={14} />}
+                                        {(task.isCompleted || task.completed) && <Check size={16} />}
                                     </button>
-                                    
+
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-start gap-3">
-                                            {/* Image de la tâche */}
-                                            {task.image && (
-                                                <img 
-                                                    src={task.image} 
-                                                    alt={task.title}
-                                                    className="w-16 h-16 object-cover rounded-lg border flex-shrink-0"
-                                                />
-                                            )}
-                                            <div className="flex-1">
-                                                <h3
-                                                    className={`font-medium ${task.isCompleted || task.completed
-                                                            ? "text-pink-500 line-through"
-                                                            : "text-gray-800"
-                                                        }`}
-                                                >
-                                                    {task.title}
-                                                </h3>
-                                                {task.description && (
-                                                    <p
-                                                        className={`mt-1 ${task.isCompleted || task.completed
-                                                                ? "text-pink-400"
-                                                                : "text-gray-600"
-                                                            } text-sm`}
-                                                    >
-                                                        {task.description}
-                                                    </p>
-                                                )}
+                                        <h3
+                                            className={`font-semibold text-lg leading-tight mb-2 transition-all duration-200 ${
+                                                task.isCompleted || task.completed
+                                                    ? "text-pink-500 line-through"
+                                                    : "text-gray-800 group-hover:text-gray-900"
+                                            }`}
+                                        >
+                                            {task.title}
+                                        </h3>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Image de la tâche */}
+                            {task.image && (
+                                <div className="mb-4">
+                                    <img
+                                        src={task.image}
+                                        alt={task.title}
+                                        className="w-full h-48 object-cover rounded-lg border-2 border-gray-100 shadow-sm"
+                                    />
+                                </div>
+                            )}
+
+                            {/* Description */}
+                            {task.description && (
+                                <div className="mb-4">
+                                    <p
+                                        className={`text-sm leading-relaxed ${
+                                            task.isCompleted || task.completed
+                                                ? "text-pink-400"
+                                                : "text-gray-600"
+                                        }`}
+                                    >
+                                        {task.description}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Audio player */}
+                            {task.audio && (
+                                <div className="mb-4">
+                                    {/* Élément audio caché pour éviter les contrôles natifs */}
+                                    <audio
+                                        src={task.audio}
+                                        style={{ display: 'none' }}
+                                        preload="metadata"
+                                        onLoadedMetadata={(e) => {
+                                            const duration = Math.floor(e.target.duration);
+                                            setAudioDurations(prev => ({ ...prev, [task.id]: duration }));
+                                        }}
+                                    />
+
+                                    <div className="bg-gradient-to-r from-green-500 to-emerald-500 rounded-full p-1 shadow-lg">
+                                        <div className="bg-white rounded-full px-4 py-3 flex items-center gap-3">
+                                            {/* Bouton Play/Pause */}
+                                            <button className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white shadow-sm hover:bg-green-600 transition-colors">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                    <path d="M8 5v14l11-7z"/>
+                                                </svg>
+                                            </button>
+
+                                            {/* Waveform */}
+                                            <div className="flex items-center gap-1 flex-1">
+                                                {[...Array(20)].map((_, i) => (
+                                                    <div
+                                                        key={i}
+                                                        className="bg-green-400 rounded-full"
+                                                        style={{
+                                                            width: '2px',
+                                                            height: `${Math.random() * 20 + 8}px`,
+                                                            opacity: Math.random() * 0.5 + 0.5
+                                                        }}
+                                                    />
+                                                ))}
+                                            </div>
+
+                                            {/* Timer - Affichage sécurisé */}
+                                            <div className="text-green-600 font-mono text-sm font-medium">
+                                                {audioDurations[task.id] ? `${Math.floor(audioDurations[task.id] / 60)}:${(audioDurations[task.id] % 60).toString().padStart(2, '0')}` : "0:30"}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
+                            )}
 
-                                <div className="flex gap-2 ml-4">
-                                    <button
-                                        onClick={() => setSelectedTask(task)}
-                                        className="px-3 py-1 text-sm text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                                    >
-                                        Détails
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            setSelectedTask(task);
-                                            setShowNewTaskModal(true);
-                                        }}
-                                        className="px-3 py-1 text-sm text-green-600 hover:bg-green-50 rounded-md transition-colors"
-                                    >
-                                        Modifier
-                                    </button>
-                                    <button
-                                        onClick={() => deleteTask(task.id)}
-                                        className="px-3 py-1 text-sm text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                                    >
-                                        <Trash2 size={16} />
-                                    </button>
-                                </div>
+                            {/* Actions */}
+                            <div className="flex gap-2 pt-4 border-t border-gray-100">
+                                <button
+                                    onClick={() => setSelectedTask(task)}
+                                    className="flex-1 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200 font-medium hover:shadow-sm"
+                                >
+                                    Détails
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setSelectedTask(task);
+                                        setShowNewTaskModal(true);
+                                    }}
+                                    className="flex-1 px-3 py-2 text-sm text-green-600 hover:bg-green-50 rounded-lg transition-all duration-200 font-medium hover:shadow-sm"
+                                >
+                                    Modifier
+                                </button>
+                                <button
+                                    onClick={() => deleteTask(task.id)}
+                                    className="px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200 hover:shadow-sm"
+                                >
+                                    <Trash2 size={16} />
+                                </button>
                             </div>
                         </div>
                     ))}
-                    
-                    {!isLoading && filteredTasks.length === 0 && (
+
+                    {!isLoading && displayedTasks.length === 0 && (
                         <div className="text-center py-12">
-                            {searchQuery ? (
+                            {paginatorSearch ? (
                                 <div>
-                                    <p className="text-gray-500 mb-2">Aucune tâche trouvée pour "{searchQuery}"</p>
+                                    <p className="text-gray-500 mb-2">Aucune tâche trouvée pour "{paginatorSearch}"</p>
                                     <button
                                         onClick={clearSearch}
                                         className="text-pink-600 hover:underline"
@@ -351,7 +361,7 @@ const Tasks = () => {
                 {!isLoading && totalPages > 1 && (
                     <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-lg border">
                         <div className="text-sm text-gray-600">
-                            Affichage de {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, totalTasks)} sur {totalTasks} tâches
+                        Affichage de {((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, total)} sur {total} tâches
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -443,4 +453,4 @@ const Tasks = () => {
     );
 };
 
-export default Tasks;
+export default Tasks; 

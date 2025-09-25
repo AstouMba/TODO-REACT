@@ -1,21 +1,19 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import InputField from './ InputField';
 
 const Register = () => {
   const [credentials, setCredentials] = useState({ login: '', password: '', nom: '' });
   const [successMessage, setSuccessMessage] = useState('');
   const [validationErrors, setValidationErrors] = useState({});
-  const { setError, setIsLoading, isLoading, API_BASE_URL, setActivePage } = useApp();
+  const { setError, setIsLoading, isLoading, API_BASE_URL } = useApp();
 
   // Validation simple
   const validate = () => {
     const errs = {};
-    if (!credentials.nom.trim()) {
-      errs.nom = "Le nom est requis";
-    }
-    if (!credentials.login.trim()) {
-      errs.login = "Le login est requis";
-    }
+    if (!credentials.nom.trim()) errs.nom = "Le nom est requis";
+    if (!credentials.login.trim()) errs.login = "Le login est requis";
     if (!credentials.password.trim()) {
       errs.password = "Le mot de passe est requis";
     } else if (credentials.password.length < 6) {
@@ -28,9 +26,7 @@ const Register = () => {
     const errs = validate();
     setValidationErrors(errs);
 
-    if (Object.keys(errs).length > 0) {
-      return; // stop si erreurs
-    }
+    if (Object.keys(errs).length > 0) return;
 
     try {
       setIsLoading(true);
@@ -50,13 +46,8 @@ const Register = () => {
         return;
       }
 
-      // Inscription réussie → message et reset du formulaire
       setSuccessMessage('Inscription réussie ! Veuillez vous connecter.');
       setCredentials({ login: '', password: '', nom: '' });
-
-      // Redirection vers login après 2 secondes
-      setTimeout(() => setActivePage('login'), 2000);
-
     } catch (err) {
       console.error('Erreur inscription:', err);
       setError('Impossible de s\'inscrire, vérifiez votre connexion');
@@ -73,53 +64,32 @@ const Register = () => {
         {successMessage && <div className="mb-4 text-green-600 text-center">{successMessage}</div>}
         {isLoading && <div className="mb-4 text-gray-600 text-center">Inscription en cours...</div>}
 
-        {/* NOM */}
-        <div className="mb-3">
-          <input
-            type="text"
-            placeholder="Nom"
-            value={credentials.nom}
-            onChange={e => setCredentials({ ...credentials, nom: e.target.value })}
-            className={`w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 ${
-              validationErrors.nom ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-pink-500'
-            }`}
-            disabled={isLoading}
-          />
-          {validationErrors.nom && <p className="text-red-500 text-sm mt-1">{validationErrors.nom}</p>}
-        </div>
+        <InputField
+          placeholder="Nom"
+          value={credentials.nom}
+          onChange={e => setCredentials({ ...credentials, nom: e.target.value })}
+          error={validationErrors.nom}
+          disabled={isLoading}
+        />
 
-        {/* LOGIN */}
-        <div className="mb-3">
-          <input
-            type="text"
-            placeholder="Login"
-            value={credentials.login}
-            onChange={e => setCredentials({ ...credentials, login: e.target.value })}
-            className={`w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 ${
-              validationErrors.login ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-pink-500'
-            }`}
-            disabled={isLoading}
-          />
-          {validationErrors.login && <p className="text-red-500 text-sm mt-1">{validationErrors.login}</p>}
-        </div>
+        <InputField
+          placeholder="Login"
+          value={credentials.login}
+          onChange={e => setCredentials({ ...credentials, login: e.target.value })}
+          error={validationErrors.login}
+          disabled={isLoading}
+        />
 
-        {/* PASSWORD */}
-        <div className="mb-4">
-          <input
-            type="password"
-            placeholder="Mot de passe"
-            value={credentials.password}
-            onChange={e => setCredentials({ ...credentials, password: e.target.value })}
-            onKeyPress={(e) => e.key === 'Enter' && handleRegister()}
-            className={`w-full px-4 py-2 border rounded focus:outline-none focus:ring-2 ${
-              validationErrors.password ? 'border-red-400 focus:ring-red-500' : 'border-gray-300 focus:ring-pink-500'
-            }`}
-            disabled={isLoading}
-          />
-          {validationErrors.password && <p className="text-red-500 text-sm mt-1">{validationErrors.password}</p>}
-        </div>
+        <InputField
+          type="password"
+          placeholder="Mot de passe"
+          value={credentials.password}
+          onChange={e => setCredentials({ ...credentials, password: e.target.value })}
+          onKeyPress={(e) => e.key === 'Enter' && handleRegister()}
+          error={validationErrors.password}
+          disabled={isLoading}
+        />
 
-        {/* Bouton */}
         <button
           onClick={handleRegister}
           className="w-full bg-pink-600 text-white py-2 rounded hover:bg-pink-700 transition-colors font-medium"
@@ -127,16 +97,14 @@ const Register = () => {
           {isLoading ? 'Inscription...' : 'S\'inscrire'}
         </button>
 
-        {/* Lien vers connexion */}
         <div className="mt-4 text-center text-sm text-gray-600">
           Déjà un compte ?{' '}
-          <button
-            onClick={() => setActivePage('login')}
+          <Link
+            to="/login"
             className="text-pink-600 hover:underline font-medium"
-            disabled={isLoading}
           >
             Connectez-vous
-          </button>
+          </Link>
         </div>
       </div>
     </div>
